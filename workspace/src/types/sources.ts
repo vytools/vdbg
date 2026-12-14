@@ -80,11 +80,12 @@ export class LanguageDbgType {
         }
     }
 
-    public check_breakpoint(bpsource:stackTraceBody, callback:Function) {
+    public async check_breakpoint(bpsource:stackTraceBody, callback:Function) {
+        // Several vdbg_bps can share a line; evaluate them one at a time so pre_eval/post_eval don't interleave
         for (let ii = 0; ii < this._vdbgs.breakpoints.length; ii++) {
             const bp = this._vdbgs.breakpoints[ii];
             if (paths_are_equal(bp.uri.fsPath, bpsource.source.path) && bp.line == bpsource.line && bp.obj) {
-                this.eval_breakpoint(bp.obj, bpsource.id).then((obj:any) => {callback(obj)});
+                callback(await this.eval_breakpoint(bp.obj, bpsource.id));
             }
         }
     }
@@ -104,14 +105,20 @@ export function search(sources:Array<string>):Vdbg {
 					});
 				}
 				let linecount = 0;
-				data.split('\n').forEach((line:string) => {
+				const lines = data.split('\n');
+				// A line with nothing but whitespace, comment markers and vdbg_bps holds no code, so the debugger
+				// would slide a breakpoint there down to the next line. Skip such lines so stacked vdbg_bps share a line.
+				const no_code = (l:string) => /^[\s\/\*#;\-]*$/.test(l.replace(/<vdbg_bp[\s\S]*?vdbg_bp>/g, ''));
+				lines.forEach((line:string) => {
 					const matches = line.match( /<vdbg_bp([\s\S]*?)vdbg_bp>/gm);
 					if (matches) {
+						let target = linecount+1; // breakpoint at first line with code after this one
+						while (target < lines.length-1 && no_code(lines[target])) target++;
 						matches.forEach((match:string) => {
 							const match2 = match.replace('<vdbg_bp','').replace('vdbg_bp>','');
 							try {
 								const m = JSON.parse(match2);
-								vdbg.breakpoints.push({file:path.basename(pth),uri:uri,line:linecount+1,obj:m}); // breakpoint at line after (linecount+1)
+								vdbg.breakpoints.push({file:path.basename(pth),uri:uri,line:target,obj:m});
 							} catch(err) {
 								vscode.window.showErrorMessage(`Invalid vdbg breakpoint at ${pth} line ${linecount}: ${match2}`);
 							}
