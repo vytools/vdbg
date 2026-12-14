@@ -1,5 +1,6 @@
 #include <vector>
 #include <cmath>
+#include <cstdint>
 
 #ifndef BISECTION_CPP
 #define BIESECTION_CPP

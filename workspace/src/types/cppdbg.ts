@@ -60,10 +60,12 @@ export class CppdbgType extends vdbg_sources.LanguageDbgType {
         if (newstr == 'false') return false;
         if (!isNaN(parseFloat(newstr))) return parseFloat(newstr);
         newstr = newstr.replace(/nan\(0x8000000000000\)/g,'null'); // nan => null
+        newstr = newstr.replace(/<optimized out>/g,'null');
+        newstr = newstr.replace(/({|(, ))static (\w+) = /g,'$1$3 = '); // static class members, e.g. {static BLAH = 1, x = ...}
         newstr = newstr.replace(/\[("[\w]+")\] = /g,'$1:'); // for std::map when a string is used?
         newstr = newstr.replace(/\[([0-9]+)\] = /g,'');		// for std::vector, std::list, std::tuple and std::pair?
         newstr = newstr.replace(/({|(, ))((\w+)) = /g,'$1"$3":');	// put quotes around variable names
-        newstr = newstr.replace(/:([a-zA-Z_]\w+)/g,(a,b) => {return (a==':true' || a==':false') ? a : `:"${b}"`});	// put quotes around alphanumeric values
+        newstr = newstr.replace(/:([a-zA-Z_]\w+)/g,(a,b) => {return (a==':true' || a==':false' || a==':null') ? a : `:"${b}"`});	// put quotes around alphanumeric values
         newstr = newstr.replace(/([0-9]+) '.{1,4}'/g,'$1');	// uint8_t and int8_t have some kind of char string after them
         newstr = newstr.replace(/"::"/g,'::'); // namespaced enums e.g.  "my_namespace"::"ONE" becomes "my_namespace::ONE"
         // change {} to [] for arrays

@@ -15,6 +15,7 @@ struct XY {
 };
 
 struct XY1 {
+    static constexpr double BLAH = 1;
     double x;
     double y;
     bool h = false;
